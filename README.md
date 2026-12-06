@@ -106,6 +106,13 @@ Runner 主动向 GitLab 拉取 Job，项目接入只需在 GitLab 中配置，�
 
 缺少目标镜像时 Docker 会自动拉取。重建容器时，旧 Runner 会停止接收新 Job，并等待当前 Job 完成，最长等待 1 小时。升级通常不需要重新注册；如需回退，把版本改回原值并再次运行 `./start.sh up`。
 
+`RUNNER_CONCURRENT` 只控制全局 `concurrent`。单个 Runner 的额度需要直接编辑 `runner/config/config.toml` 中对应的 `[[runners]]` 段：
+
+- `limit`：该 Runner 同时执行的最大 Job 数，未设置或为 0 时不单独限制，只受全局 `concurrent` 约束。例如普通 Runner 与 privileged Runner 共用一台宿主机时，可以用它给后者留出或限制额度。
+- `request_concurrency`：该 Runner 同时向 GitLab 请求新 Job 的数量，默认 1。Job 较多时，默认值可能使排队的 Job 被逐个领取，可适当调高，但不应超过 `limit`。
+
+Runner manager 会自动重新加载修改后的 `config.toml`，无需重启；`./start.sh up` 只改写全局 `concurrent`，不会覆盖这两项。各 Runner 的 `limit` 之和可以大于 `concurrent`，实际同时运行的 Job 数仍以 `concurrent` 为上限。提高额度前，请确认宿主机 CPU 充足：Job 数超过 CPU 承受能力时，排队虽然减少，单个 Job 会变慢。
+
 ## 安全边界
 
 Runner manager 挂载了 `/var/run/docker.sock`，因此只应服务可信项目。每次 `up` 和 `verify` 前都会逐段校验 `config.toml`：
